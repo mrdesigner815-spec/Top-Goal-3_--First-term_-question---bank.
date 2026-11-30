@@ -1485,6 +1485,14 @@ body.report-open #backToQuizBtn { display: inline-flex; }
 /* keep the praise message away from the Next button */
 #motToast { top: 150px; bottom: auto; pointer-events: none; transform: translateX(130%); }
 #motToast.show { transform: translateX(0); }
+/* ===== SAME QUESTION CARD SIZE ON EVERY SCREEN ===== */
+#questionsContainer .item-card { height: var(--card-h, 440px); display: flex; flex-direction: column; overflow-y: auto; overscroll-behavior: auto; margin-bottom: 0; }
+#questionsContainer .item-card > * { flex-shrink: 0; }
+#questionsContainer .item-card .passage-card, #questionsContainer .item-card .wordbank-box { margin-top: 0; }
+#questionsContainer .q-section { padding-top: 8px; padding-bottom: 0; scroll-margin-top: var(--bar-h, 105px); }
+#stepperNav { margin-top: 10px; }
+@media (max-width: 768px) { #questionsContainer .item-card { overflow-x: hidden; } }
+@media print { #questionsContainer .item-card { height: auto; overflow: visible; } }
 .passage-card summary { cursor: pointer; list-style-position: inside; padding: 10px 14px; font-weight: 800; color: var(--navy); }
 .stepper-nav .next-arrow-btn { min-height: 50px; padding: 10px 26px; font-size: 17px; gap: 10px; }
 .next-arrow-btn svg { width: 26px; height: 26px; flex: 0 0 auto; }
@@ -3154,8 +3162,19 @@ const EMBEDDED_ASSETS = {};
     return Array.from(document.querySelectorAll("#questionsContainer .item-card")).filter(c => !c.dataset.excluded);
   }
 
+  // Card height follows the screen size, so every question card is identical
+  function fitCard() {
+    const bar = document.querySelector(".topbar")?.offsetHeight || 60;
+    const reserve = window.innerWidth <= 768 ? 215 : 175; // question title + Back/Next bar
+    const height = Math.max(290, Math.min(500, window.innerHeight - bar - reserve));
+    document.documentElement.style.setProperty("--card-h", height + "px");
+    document.documentElement.style.setProperty("--bar-h", bar + "px");
+  }
+  window.addEventListener("resize", fitCard);
+
   // One question item per screen
   function applyViewMode() {
+    fitCard();
     const cards = quizCards();
     state.stepIdx = Math.max(0, Math.min(cards.length - 1, state.stepIdx || 0));
     const current = cards[state.stepIdx];
@@ -3163,6 +3182,11 @@ const EMBEDDED_ASSETS = {};
     document.querySelectorAll("#questionsContainer .q-section").forEach(s => s.classList.toggle("hidden-by-mode", s !== section));
     document.querySelectorAll("#questionsContainer .item-card").forEach(c => c.classList.toggle("hidden-by-mode", c !== current));
     const passage = section && section.querySelector("details.passage-card");
+    // Reading text and word bank sit inside the card, so the card size never changes
+    if (current) {
+      const extras = [passage, section.querySelector(".wordbank-box")].filter(Boolean);
+      if (extras.length) current.prepend(...extras);
+    }
     if (passage) {
       const first = cards.find(c => c.closest(".q-section") === section) === current;
       passage.open = first && (section.dataset.qnum === "3" || section.dataset.qnum === "5");
@@ -3182,6 +3206,7 @@ const EMBEDDED_ASSETS = {};
     applyViewMode();
     persist();
     const card = quizCards()[state.stepIdx];
+    if (card) card.scrollTop = 0;
     const target = state.stepIdx > 0 && card ? card.closest(".q-section") : document.querySelector(".paper-sheet");
     target?.scrollIntoView({ behavior: "auto", block: "start" });
   }
