@@ -1498,6 +1498,75 @@ body.report-open #backToQuizBtn { display: inline-flex; }
 .next-arrow-btn svg { width: 26px; height: 26px; flex: 0 0 auto; }
 @media (max-width: 768px) { .stepper-nav .next-arrow-btn { padding: 10px 18px; } }
 @media print { #stepperNav, #backToQuizBtn { display: none !important; } }
+
+/* ===== REFINED NON-INTRUSIVE 3D FEEDBACK PILL ===== */
+#motToast {
+  top: 66px !important;
+  bottom: auto !important;
+  right: 14px !important;
+  max-width: min(325px, calc(100vw - 24px)) !important;
+  background: rgba(255, 255, 255, 0.96) !important;
+  backdrop-filter: blur(10px);
+  color: #0f172a !important;
+  border-radius: 14px !important;
+  padding: 9px 13px !important;
+  box-shadow: 0 8px 24px rgba(10, 21, 68, 0.14), 0 1px 4px rgba(10, 21, 68, 0.08) !important;
+  border: 1.5px solid #cbd5e1 !important;
+  border-left: 5px solid var(--emerald) !important;
+  gap: 10px !important;
+  pointer-events: none !important;
+  transform: translateY(-18px) scale(0.96) !important;
+  opacity: 0 !important;
+  transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.22s ease !important;
+}
+#motToast.show {
+  transform: translateY(0) scale(1) !important;
+  opacity: 1 !important;
+}
+#motToast.toast-ok {
+  background: rgba(240, 253, 249, 0.97) !important;
+  border-color: #6ee7b7 !important;
+  border-left-color: #039a79 !important;
+}
+#motToast.toast-retry {
+  background: rgba(255, 251, 235, 0.97) !important;
+  border-color: #fcd34d !important;
+  border-left-color: #f59e0b !important;
+}
+#motToast.toast-reveal {
+  background: rgba(239, 246, 255, 0.97) !important;
+  border-color: #93c5fd !important;
+  border-left-color: #1d4ed8 !important;
+}
+#motToast img.toast-gif {
+  width: 42px !important;
+  height: 42px !important;
+  border-radius: 10px !important;
+  object-fit: contain !important;
+  background: #ffffff !important;
+  padding: 3px !important;
+  border: 1px solid #e2e8f0 !important;
+  box-shadow: 0 2px 6px rgba(10, 21, 68, 0.08) !important;
+}
+#motToast .toast-title {
+  font-weight: 800 !important;
+  font-size: 13.5px !important;
+  color: #0a1544 !important;
+  margin-bottom: 1px !important;
+}
+#motToast.toast-ok .toast-title { color: #065f46 !important; }
+#motToast.toast-retry .toast-title { color: #92400e !important; }
+#motToast.toast-reveal .toast-title { color: #1e3a8a !important; }
+#motToast .toast-msg {
+  font-size: 12.2px !important;
+  line-height: 1.3 !important;
+  color: #334155 !important;
+  font-weight: 600 !important;
+}
+@media (max-width: 768px) {
+  #motToast { top: 58px !important; right: 10px !important; max-width: calc(100vw - 20px) !important; }
+}
+
 </style>
 </head>
 <body>
@@ -1720,10 +1789,10 @@ body.report-open #backToQuizBtn { display: inline-flex; }
     <div class="modal-field">
       <label for="aiVoiceSelect">Google AI Studio Persona</label>
       <select id="aiVoiceSelect">
-        <option value="Kore">Kore (Warm &amp; Encouraging Teacher)</option>
-        <option value="Aoede">Aoede (Expressive &amp; Articulate)</option>
-        <option value="Puck">Puck (Energetic &amp; Cheerful)</option>
-        <option value="Zephyr">Zephyr (Calm &amp; Clear)</option>
+        <option value="Fenrir">Fenrir (Enthusiastic Male Coach)</option>
+        <option value="Puck">Puck (Upbeat &amp; Energetic Male)</option>
+        <option value="Orus">Orus (Confident Male Teacher)</option>
+        <option value="Charon">Charon (Clear Warm Male)</option>
       </select>
     </div>
     <div class="modal-field">
@@ -1757,7 +1826,7 @@ const EMBEDDED_ASSETS = {};
     stepIdx: 0,
     weakFilter: false,
     aiKey: "",
-    aiVoice: "Kore",
+    aiVoice: "Fenrir",
     items: {} // itemId -> { attempts: 0, status: 'pending'|'correct'|'revealed', firstTry: false, hintsUsed: 0, userVal: null, wrongLog: [] }
   };
 
@@ -1886,7 +1955,7 @@ const EMBEDDED_ASSETS = {};
         generationConfig: {
           responseModalities: ["AUDIO"],
           speechConfig: {
-            voiceConfig: { prebuiltVoiceConfig: { voiceName: state.aiVoice || "Kore" } }
+            voiceConfig: { prebuiltVoiceConfig: { voiceName: state.aiVoice || "Fenrir" } }
           }
         }
       })
@@ -1910,7 +1979,7 @@ const EMBEDDED_ASSETS = {};
     u.lang = "en-GB";
     u.rate = 0.95;
     const voices = window.speechSynthesis.getVoices() || [];
-    const pref = voices.find(v => /Sonia|Google UK English Female|Samantha|Daniel|Ava|Aria/i.test(v.name))
+    const pref = voices.find(v => /Ryan|Daniel|George|Guy|Andrew|Google UK English Male/i.test(v.name))
               || voices.find(v => /^en[-_](GB|US)/i.test(v.lang));
     if (pref) u.voice = pref;
     u.onend = () => { if (onEnd) onEnd(); };
@@ -2037,15 +2106,39 @@ const EMBEDDED_ASSETS = {};
     }
   }
 
+  // ===== NON-REPEATING 3D + GOOGLE AI STUDIO MALE (FENRIR) FEEDBACK ENGINE =====
+  const _fbBags = {};
+  function pickNextFeedback(bagKey, pool) {
+    if (!_fbBags[bagKey] || _fbBags[bagKey].length === 0) {
+      const idxs = pool.map((_, i) => i);
+      for (let i = idxs.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [idxs[i], idxs[j]] = [idxs[j], idxs[i]];
+      }
+      if (_fbBags[bagKey + "_last"] === idxs[0] && idxs.length > 1) {
+        [idxs[0], idxs[idxs.length - 1]] = [idxs[idxs.length - 1], idxs[0]];
+      }
+      _fbBags[bagKey] = idxs;
+    }
+    const chosen = _fbBags[bagKey].shift();
+    _fbBags[bagKey + "_last"] = chosen;
+    return pool[chosen];
+  }
+
+  function fb3dSrc(filename) {
+    if (!filename) return "";
+    return "assets/images/feedback/" + filename;
+  }
+
   let toastTimer = null;
-  function showMotivationalToast(kind, title, msg, gifName, emoji) {
+  function showMotivationalToast(kind, title, msg, imgName, emoji) {
     const el = document.getElementById("motToast");
     const gifEl = document.getElementById("toastGif");
     const emEl = document.getElementById("toastEmoji");
     el.className = "show toast-" + kind;
     document.getElementById("toastTitle").textContent = title;
     document.getElementById("toastMsg").textContent = msg;
-    const gUrl = gifName ? gifSrc(gifName) : "";
+    const gUrl = imgName ? fb3dSrc(imgName) : "";
     if (gUrl) {
       gifEl.onerror = () => { gifEl.style.display = "none"; emEl.style.display = "block"; emEl.textContent = emoji || "🌟"; };
       gifEl.src = gUrl;
@@ -2057,19 +2150,38 @@ const EMBEDDED_ASSETS = {};
       emEl.textContent = emoji || "🌟";
     }
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => el.classList.remove("show"), 4600);
+    toastTimer = setTimeout(() => el.classList.remove("show"), 2700);
   }
 
   const PRAISE_FIRST = [
-    ["praise_1", "Outstanding Work! 🌟", "You nailed it on your very first try! (+10 XP)"],
-    ["praise_2", "Brilliant Job! 🏆", "Your English skills are shining bright today! (+10 XP)"],
-    ["praise_3", "Phenomenal Accuracy! 🚀", "Keep that awesome momentum going! (+10 XP)"],
-    ["praise_4", "Spot On! ⭐", "You understood the grammar and context like a star! (+10 XP)"],
-    ["praise_5", "Superb Thinking! 🎯", "That is 100% correct! (+10 XP)"]
+    ["praise_1", "Boom! Spot On!", "+10 XP · First-try mastery", "fb_trophy.png", "Boom! Spot on!"],
+    ["praise_2", "Awesome, Champion!", "+10 XP · Clean answer", "fb_star.png", "Awesome job, champion!"],
+    ["praise_3", "Yes! Nailed It!", "+10 XP · Great focus", "fb_rocket.png", "Yes! Nailed it!"],
+    ["praise_4", "Brilliant Thinking!", "+10 XP · Right away", "fb_100.png", "Brilliant thinking!"],
+    ["praise_5", "Way to Go, Superstar!", "+10 XP · Spotless", "fb_crown.png", "Way to go, superstar!"],
+    ["praise_6", "Sharp Mind!", "+10 XP · 100% accurate", "fb_clap.png", "Sharp mind! One hundred percent right!"],
+    ["praise_7", "Fantastic Work!", "+10 XP · Keep rolling", "fb_party.png", "Fantastic work! Keep rolling!"],
+    ["praise_8", "You Crushed It!", "+10 XP · Top effort", "fb_muscle.png", "You crushed that one!"]
   ];
   const PRAISE_PERSIST = [
-    ["praise_persist_1", "Great Persistence! 💪", "You used the clue wisely and got it right!"],
-    ["praise_persist_2", "Well Done! 🌟", "Never giving up is the secret to true mastery!"]
+    ["praise_persist_1", "Nice Comeback!", "You figured it out!", "fb_muscle.png", "Nice comeback! You figured it out!"],
+    ["praise_persist_2", "Great Persistence!", "Way to stick with it!", "fb_clap.png", "There you go! Great persistence!"],
+    ["praise_persist_3", "Smart Fix!", "You used the clue well!", "fb_sparkles.png", "Smart fix! You got it right!"],
+    ["praise_persist_4", "Awesome Finish!", "Never gave up!", "fb_star.png", "Never gave up! Awesome finish!"]
+  ];
+  const RETRY_1_POOL = [
+    ["retry_1a", "Good Effort! Try Again", "Peek at Hint 1 below (2 tries left)", "fb_bulb.png", "Good effort! Peek at Hint One and try again!"],
+    ["retry_1b", "Close! You've Got This", "Check the golden clue (2 tries left)", "fb_compass.png", "Close! Check the golden clue. You have got this!"],
+    ["retry_1c", "Almost There!", "Use Hint 1 for your next shot", "fb_think.png", "Almost there! Use the hint for your next shot!"]
+  ];
+  const RETRY_2_POOL = [
+    ["retry_2a", "One More Try!", "Hint 2 guides you right to it", "fb_magnify.png", "One more try! Hint Two will guide you right to it!"],
+    ["retry_2b", "Stay Focused!", "Read Hint 2 for your final try", "fb_sparkles.png", "Stay focused! Read Hint Two closely for your final try!"],
+    ["retry_2c", "So Close — Finish Strong!", "Check Clue 2 for attempt 3", "fb_bulb.png", "You are so close! Check Clue Two and finish strong!"]
+  ];
+  const REVEAL_POOL = [
+    ["reveal_1", "Good Try — Learn & Go!", "Check the green answer below", "fb_book.png", "Good try! Check the green answer so you own it next time!"],
+    ["reveal_2", "Nice Effort!", "Review the answer so you own it next time", "fb_compass.png", "Nice effort! Take a quick look at the answer and keep going!"]
   ];
 
   // ===== RENDER ALL 22 INTERACTIVE QUESTION SECTIONS =====
@@ -2420,13 +2532,12 @@ const EMBEDDED_ASSETS = {};
     }
     hBox.classList.add("open");
     if (!silent) {
-      playMotivationalClip("hint_open", "Here is a smart hint to guide your thinking! " + (st.hintsUsed === 1 ? entry.it.hint1 : entry.it.hint2), "Say helpfully and warmly");
+      playMotivationalClip("hint_open", "Here is a quick clue to help you out!");
     }
     updateLiveAnalytics();
   };
 
-  function handleCorrect(itemId, detailSummary) {
-    const entry = itemLookup.get(itemId);
+  function handleCorrect(itemId) {
     const st = getItemState(itemId);
     st.status = "correct";
     st.firstTry = (st.attempts === 1 && (st.hintsUsed || 0) === 0);
@@ -2436,26 +2547,25 @@ const EMBEDDED_ASSETS = {};
     if (state.streak > state.bestStreak) state.bestStreak = state.streak;
     persist();
 
-    playSFX("correct");
-    launchConfetti(state.streak >= 3 ? 80 : 45);
-
     if (state.streak === 3) {
-      showMotivationalToast("ok", "🔥 3-in-a-Row Streak!", "Amazing! Three correct answers in a row! (+" + gainedXP + " XP)", "feedback_star.gif", "🔥");
-      playMotivationalClip("streak_3", "Amazing! Three correct answers in a row! You are on fire!");
+      launchConfetti(42);
+      showMotivationalToast("ok", "3-in-a-Row Streak!", "You are on fire! (+" + gainedXP + " XP)", "fb_fire.png", "🔥");
+      playMotivationalClip("streak_3", "Three in a row! You are on fire!");
     } else if (state.streak >= 5 && state.streak % 5 === 0) {
-      showMotivationalToast("ok", "🚀 " + state.streak + "-Answer Super Streak!", "Unstoppable! What a superstar learner! (+" + gainedXP + " XP)", "feedback_correct.gif", "🏆");
-      playMotivationalClip("streak_5", "Unstoppable! Five in a row! What a superstar learner!");
+      launchConfetti(60);
+      showMotivationalToast("ok", state.streak + "-Answer Super Streak!", "Unstoppable legend! (+" + gainedXP + " XP)", "fb_rocket.png", "🚀");
+      playMotivationalClip("streak_5", "Five straight! Unstoppable legend!");
     } else if (st.attempts === 1) {
-      const pick = PRAISE_FIRST[Math.floor(Math.random() * PRAISE_FIRST.length)];
-      showMotivationalToast("ok", pick[1], pick[2], "feedback_correct.gif", "🌟");
-      playMotivationalClip(pick[0], pick[1] + " " + pick[2]);
+      const pick = pickNextFeedback("praise_first", PRAISE_FIRST);
+      showMotivationalToast("ok", pick[1], pick[2], pick[3], "🌟");
+      playMotivationalClip(pick[0], pick[4]);
     } else {
-      const pick = PRAISE_PERSIST[Math.floor(Math.random() * PRAISE_PERSIST.length)];
-      showMotivationalToast("ok", pick[1], pick[2] + " (+" + gainedXP + " XP)", "feedback_correct.gif", "💪");
-      playMotivationalClip(pick[0], pick[1] + " " + pick[2]);
+      const pick = pickNextFeedback("praise_persist", PRAISE_PERSIST);
+      showMotivationalToast("ok", pick[1], pick[2] + " (+" + gainedXP + " XP)", pick[3], "💪");
+      playMotivationalClip(pick[0], pick[4]);
     }
 
-    refreshCardUI(itemId, detailSummary);
+    refreshCardUI(itemId);
     updateLiveAnalytics();
   }
 
@@ -2471,15 +2581,13 @@ const EMBEDDED_ASSETS = {};
       void card.offsetWidth;
       card.classList.add("shake");
     }
-    playSFX("wrong");
 
     if (st.attempts >= 3) {
-      // 3 attempts exhausted -> Reveal Correct Answer & Explanation!
       st.status = "revealed";
       persist();
-      const revPick = Math.random() < 0.5 ? "reveal_1" : "reveal_2";
-      showMotivationalToast("reveal", "📖 Model Answer Revealed (3/3 Tries)", "Study the highlighted green answer and explanation carefully!", "feedback_retry.gif", "💡");
-      playMotivationalClip(revPick, "Nice effort! All three attempts are used. Review the green correct answer and explanation so you master it next time!");
+      const rev = pickNextFeedback("reveal", REVEAL_POOL);
+      showMotivationalToast("reveal", rev[1], rev[2], rev[3], "📖");
+      playMotivationalClip(rev[0], rev[4]);
       refreshCardUI(itemId);
     } else {
       persist();
@@ -2488,16 +2596,16 @@ const EMBEDDED_ASSETS = {};
         st.hintsUsed = Math.max(st.hintsUsed || 0, 1);
         hBox.innerHTML = `<strong>💡 Hint 1 (2 attempts remaining):</strong> ${esc(entry.it.hint1)}`;
         hBox.classList.add("open");
-        const r1 = Math.random() < 0.5 ? "retry_1a" : "retry_1b";
-        showMotivationalToast("retry", "Good Try! Check Hint 1 💡", "Read the golden clue below — you have 2 attempts left!", "feedback_retry.gif", "💡");
-        playMotivationalClip(r1, "Good try! Check the golden hint below and give it another shot. You have two attempts left!");
+        const r1 = pickNextFeedback("retry_1", RETRY_1_POOL);
+        showMotivationalToast("retry", r1[1], r1[2], r1[3], "💡");
+        playMotivationalClip(r1[0], r1[4]);
       } else if (st.attempts === 2) {
         st.hintsUsed = 2;
         hBox.innerHTML = `<strong>💡 Hint 1:</strong> ${esc(entry.it.hint1)}<br><strong>🔑 Guided Hint 2 (Final Attempt!):</strong> ${esc(entry.it.hint2)}`;
         hBox.classList.add("open");
-        const r2 = Math.random() < 0.5 ? "retry_2a" : "retry_2b";
-        showMotivationalToast("retry", "Almost There! Final Attempt 🔑", "Use Guided Hint 2 carefully for your 3rd and final try!", "feedback_retry.gif", "🔑");
-        playMotivationalClip(r2, "Don't give up! Look closely at Hint Two—this is your third and final attempt!");
+        const r2 = pickNextFeedback("retry_2", RETRY_2_POOL);
+        showMotivationalToast("retry", r2[1], r2[2], r2[3], "🔎");
+        playMotivationalClip(r2[0], r2[4]);
       }
       persist();
       document.getElementById("dots_" + itemId).innerHTML = renderAttemptDots(st);
@@ -3330,7 +3438,7 @@ const EMBEDDED_ASSETS = {};
 
   // ===== GOOGLE AI STUDIO MODAL CONTROLS =====
   window.openAIModal = function() {
-    document.getElementById("aiVoiceSelect").value = state.aiVoice || "Kore";
+    document.getElementById("aiVoiceSelect").value = state.aiVoice || "Fenrir";
     document.getElementById("aiKeyInput").value = state.aiKey || "";
     document.getElementById("aiModal").classList.add("open");
   };
@@ -3348,7 +3456,7 @@ const EMBEDDED_ASSETS = {};
   window.testMotivationalVoice = function() {
     state.aiVoice = document.getElementById("aiVoiceSelect").value;
     state.aiKey = document.getElementById("aiKeyInput").value.trim();
-    playMotivationalClip("praise_1", "Outstanding work, champion! You nailed it on your very first try!", "Say cheerfully and enthusiastically");
+    playMotivationalClip("praise_1", "Boom! Spot on!", "Say excitedly like an enthusiastic male coach");
   };
 
   // ===== SCORM 1.2 OPTIONAL BRIDGE (Classera / Madrasati / Moodle) =====
